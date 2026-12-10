@@ -10,5 +10,7 @@ check:
 
 demo:
 	mkdir -p out
-	./run.sh -o out/basic.json < examples/basic.cfg
-	cat out/basic.json
+	for name in basic server study_plan; do \
+	    ./run.sh -o out/$$name.json < examples/$$name.cfg; \
+	done
+	cat out/*.json

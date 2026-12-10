@@ -1,6 +1,7 @@
 """Вычисление значений: перевод дерева разбора в данные Python."""
 
 from cfgtool.errors import ConfigError
+from cfgtool.operations import FUNCTIONS, OperationError, add
 
 OCTAL_BASE = 8
 PREFIX_LENGTH = 2
@@ -17,6 +18,10 @@ class Evaluator:
             "number": self.number,
             "string": self.string,
             "array": self.array,
+            "const_expr": self.const_expr,
+            "add": self.add,
+            "name_ref": self.name_ref,
+            "call": self.call,
         }
 
     def run(self, tree):
@@ -49,3 +54,35 @@ class Evaluator:
     def array(self, node):
         """Вычисляет элементы массива по порядку."""
         return [self.value(child) for child in node.children]
+
+    def const_expr(self, node):
+        """Вычисляет константное выражение ${...}."""
+        return self.value(node.children[0])
+
+    def add(self, node):
+        """Вычисляет сумму двух операндов."""
+        left, right = (self.value(child) for child in node.children)
+        try:
+            return add(left, right)
+        except OperationError as error:
+            raise ConfigError(str(error), node.meta.line) from error
+
+    def name_ref(self, node):
+        """Возвращает значение ранее объявленной константы."""
+        name = str(node.children[0])
+        if name not in self.constants:
+            raise ConfigError(
+                f"константа {name} не объявлена", node.meta.line)
+        return self.constants[name]
+
+    def call(self, node):
+        """Вычисляет вызов функции concat() или sort()."""
+        name = str(node.children[0])
+        function = FUNCTIONS.get(name)
+        if function is None:
+            raise ConfigError(f"неизвестная функция {name}", node.meta.line)
+        args = [self.value(child) for child in node.children[1:]]
+        try:
+            return function(args)
+        except OperationError as error:
+            raise ConfigError(str(error), node.meta.line) from error
